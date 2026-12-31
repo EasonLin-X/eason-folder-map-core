@@ -70,7 +70,7 @@ export class Panel extends PluginSettingTab {
             this.update();
           }),
       );
-    const heading = (zh: string, en: string) => host.createEl('h3', { text: t(zh, en) });
+    const heading = (zh: string, en: string) => new Setting(host).setName(t(zh, en)).setHeading();
     select(
       row('语言', 'Language'),
       s.efmLanguage,

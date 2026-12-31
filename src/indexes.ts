@@ -12,7 +12,8 @@ export interface Scope {
 export const leaf = (path: string) => path.substring(path.lastIndexOf('/') + 1);
 export const parent = (path: string) => path.substring(0, Math.max(0, path.lastIndexOf('/')));
 export const indexFor = (path: string) => path + '/' + leaf(path) + '.md';
-export const compare = new Intl.Collator('zh-CN', { numeric: true }).compare;
+const collator = new Intl.Collator('zh-CN', { numeric: true });
+export const compare = (a: string, b: string) => collator.compare(a, b);
 
 function matches(path: string, rules: Rule[]) {
   return rules.some((rule) => {

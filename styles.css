@@ -83,9 +83,9 @@
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
-.efmap h3 {
+.efmap .setting-item-heading .setting-item-name {
   font-size: var(--font-ui-medium);
-  margin: 22px 16px 12px;
+  font-weight: var(--font-semibold);
 }
 .efmap-roots {
   display: grid;
