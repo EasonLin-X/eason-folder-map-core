@@ -1,0 +1,10 @@
+{
+  "id": "eason-folder-map",
+  "name": "Eason Folder Map",
+  "author": "Eason",
+  "authorUrl": "https://github.com/EasonLin-X",
+  "version": "2.0.0",
+  "minAppVersion": "1.16.2",
+  "description": "Connect direct children to folder indexes in the native graph. Choose independent roots and keep generated links out of ordinary notes.",
+  "isDesktopOnly": false
+}
