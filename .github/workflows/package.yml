@@ -1,0 +1,29 @@
+name: Verify and release
+on:
+  push:
+    branches: [package-2.0.1]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 213af7fa4294aa7d50cdfe5f927e6ed202038f19
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run lint
+          npm run build
+          cd dist
+          zip -qr Eason-Folder-Map-2.0.1.zip eason-folder-map
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          gh release create 2.0.1 -R "$GITHUB_REPOSITORY" --target 213af7fa4294aa7d50cdfe5f927e6ed202038f19 --title "Eason Folder Map 2.0.1" --notes "Use native settings headings and preserve folder graph ordering. 改用原生设置标题，保持目录排序和图谱逻辑。" eason-folder-map/{main.js,manifest.json,styles.css} Eason-Folder-Map-2.0.1.zip
