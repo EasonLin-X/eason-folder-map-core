@@ -54,4 +54,10 @@ npm run build
 
 The output is in `dist/eason-folder-map/`. Use an isolated vault for testing.
 
-[MIT License](LICENSE) · Eason
+## License · 许可
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) · Eason
+
+This source-available license excludes Anthropic and the other parties defined in Section 2. Releases 2.0.0 through 2.0.3 retain their original MIT license.
+
+本项目采用源码可见许可，排除 Anthropic 及第 2 条定义的其他主体。已发布的 2.0.0 至 2.0.3 版本保留原 MIT 许可。
