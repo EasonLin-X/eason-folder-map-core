@@ -183,6 +183,10 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.nav-file:has(> .nav-file-title.efm-hidden) {
+
+.efm-index .is-live-preview .cm-line.efm-generated:not(.cm-active),
+.efm-index .markdown-preview-view h1.efm-generated,
+.efm-index .is-live-preview .metadata-container,
+.efm-index .markdown-preview-view .metadata-container {
   display: none !important;
 }

@@ -1,4 +1,4 @@
-import { App, Platform, TFolder, TFile } from 'obsidian';
+import { MarkdownView, App, Platform, TFolder, TFile } from 'obsidian';
 import { indexFor, leaf, parent } from './indexes.ts';
 import type { Prefs } from './options.ts';
 
@@ -48,12 +48,18 @@ export class Navigation {
   click(event: MouseEvent) {
     const s = this.prefs,
       target = event.target as Element | null;
-    if (!target?.closest || event.button !== 0 || event.shiftKey || target.closest('.collapse-icon'))
+    if (
+      !target?.closest ||
+      event.button !== 0 ||
+      event.shiftKey ||
+      target.closest('.collapse-icon')
+    )
       return;
     const isPath = !!target.closest(crumb);
     if (isPath ? !s.openFolderNoteOnClickInPath : s.efmNativeFolders) return;
     if (Platform.isMobile && s.disableOpenFolderNoteOnClick) return;
-    if (!isPath && !s.stopWhitespaceCollapsing && !target.closest('.nav-folder-title-content')) return;
+    if (!isPath && !s.stopWhitespaceCollapsing && !target.closest('.nav-folder-title-content'))
+      return;
     const path = this.path(target);
     if (!path || !this.app.vault.getFolderByPath(path)) return;
     const mod = Platform.isMacOS ? event.metaKey : event.ctrlKey;
@@ -72,11 +78,53 @@ export class Navigation {
       this.app.workspace.leftSplit.expand();
     void this.open(path, create);
   }
+  // Match paths even when the explorer mounts or recycles rows after expansion.
+  explorerRules() {
+    if (!this.prefs.hideFolderNote) return '';
+    const paths = new Set<string>();
+    for (const folder of this.app.vault.getAllFolders()) {
+      if (folder.isRoot()) continue;
+      paths.add(indexFor(folder.path));
+      const custom = linked(this.app, folder.path, this.prefs);
+      if (custom) paths.add(custom.path);
+    }
+    return [...paths].map((path) => {
+      const attr = `[data-path="${CSS.escape(path)}"]`;
+      return `${explorer} .nav-file${attr}, ${explorer} .nav-file-title${attr}, ${explorer} .nav-file:has(> .nav-file-title${attr}) { display: none !important; }`;
+    }).join('\n');
+  }
   decorate(doc: Document, reset = false) {
     const s = this.prefs,
       active = this.app.workspace.getActiveFile();
+    for (const viewLeaf of this.app.workspace.getLeavesOfType('markdown')) {
+      const view = viewLeaf.view;
+      if (!(view instanceof MarkdownView) || view.containerEl.ownerDocument !== doc) continue;
+      const root = view.containerEl;
+      const file = view.file;
+      const tags: unknown = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.tags;
+      const managed =
+        !reset &&
+        file &&
+        file.path === indexFor(parent(file.path)) &&
+        Array.isArray(tags) &&
+        tags.includes('folder-index');
+      root.classList.toggle('efm-index', !!managed);
+      const title = root.querySelector<HTMLElement>('.inline-title');
+      const showTitle = managed && title && title.getClientRects().length > 0;
+      for (const line of root.querySelectorAll('.cm-line, .markdown-preview-view h1')) {
+        const text = line.textContent?.trim() ?? '';
+        const heading = text.replace(/^#\s+/, '');
+        const duplicate =
+          showTitle &&
+          line.matches('h1, .HyperMD-header-1') &&
+          (heading === file?.basename || heading === '1' + file?.basename);
+        line.classList.toggle(
+          'efm-generated',
+          !!managed && (!!duplicate || /^<!-- (lin|eason)-folder-map:(start|end) -->$/.test(text)),
+        );
+      }
+    }
     const selectors = [
-      explorer + ' .nav-file-title',
       explorer + ' .nav-folder-title',
       crumb,
       '.view-header-title',
@@ -84,17 +132,6 @@ export class Navigation {
     for (const el of doc.querySelectorAll<HTMLElement>(selectors.join(','))) {
       el.classList.remove(...marks);
       if (reset) continue;
-      const path = el.dataset.path;
-      if (el.matches('.nav-file-title')) {
-        if (
-          s.hideFolderNote &&
-          path &&
-          parent(path) &&
-          (indexFor(parent(path)) === path || linked(this.app, parent(path), s)?.path === path)
-        )
-          el.classList.add('efm-hidden');
-        continue;
-      }
       if (el.matches('.view-header-title')) {
         if (
           s.hideFolderNoteNameInPath &&

@@ -14,13 +14,21 @@ export default class EasonFolderMap extends Plugin {
   private chain = Promise.resolve();
   private planned = new Set<string>();
   private seen = new Set<Document>();
+  private rules = new Map<Document, HTMLStyleElement>();
+  private refreshRules = debounce(() => {
+    if (!this.active) return;
+    const css = this.nav.explorerRules();
+    for (const style of this.rules.values()) {
+      if (style.textContent !== css) style.textContent = css;
+    }
+  }, 50, false);
   private request = debounce(() => this.enqueue(), 650, true);
   private paint = debounce(
     () => {
       if (this.active) for (const doc of this.seen) this.nav.decorate(doc);
     },
     65,
-    true,
+    false,
   );
   t = (zh: string, en: string) => (this.config.efmLanguage === 'en' ? en : zh);
   async onload() {
@@ -53,7 +61,11 @@ export default class EasonFolderMap extends Plugin {
       const { workspace, vault } = this.app;
       this.watch(activeDocument);
       this.registerEvent(workspace.on('window-open', (_, win) => this.watch(win.document)));
-      this.registerEvent(workspace.on('window-close', (_, win) => this.seen.delete(win.document)));
+      this.registerEvent(workspace.on('window-close', (_, win) => {
+        this.seen.delete(win.document);
+        this.rules.get(win.document)?.remove();
+        this.rules.delete(win.document);
+      }));
       this.registerEvent(workspace.on('layout-change', this.paint));
       this.registerEvent(workspace.on('file-open', this.paint));
       this.registerEvent(
@@ -96,20 +108,28 @@ export default class EasonFolderMap extends Plugin {
     this.revision++;
     this.request.cancel();
     this.paint.cancel();
+    this.refreshRules.cancel();
+    for (const style of this.rules.values()) style.remove();
+    this.rules.clear();
     for (const doc of this.seen) this.nav.decorate(doc, true);
     this.seen.clear();
   }
   private watch(doc: Document) {
     if (this.seen.has(doc)) return;
     this.seen.add(doc);
+    const style = doc.createElement('style');
+    style.textContent = this.nav.explorerRules();
+    doc.head.appendChild(style);
+    this.rules.set(doc, style);
     this.registerDomEvent(doc, 'click', (e) => this.nav.click(e), true);
     const observer = new MutationObserver((changes) => {
       if (
-        changes.some(
-          (c) =>
-            (c.target as Element).closest?.('.nav-files-container,.view-header,.workspace-tabs') &&
-            !(c.target as Element).closest?.('.markdown-source-view,.markdown-preview-view'),
-        )
+        changes.some((c) => {
+          const el = c.target as Element;
+          return !!el.closest?.(
+            '.nav-files-container,.view-header,.workspace-tabs,.cm-content,.markdown-preview-view',
+          );
+        })
       )
         this.paint();
     });
@@ -124,12 +144,14 @@ export default class EasonFolderMap extends Plugin {
   }
   async save(sync = false) {
     this.revision++;
+    this.refreshRules();
     await this.saveData(this.config);
     this.paint();
     if (sync) this.enqueue(true);
     else if (this.config.efmAuto) this.request();
   }
   private changed() {
+    this.refreshRules();
     this.paint();
     if (this.config.efmAuto) this.request();
   }
@@ -145,7 +167,8 @@ export default class EasonFolderMap extends Plugin {
     const s = this.config;
     if (leaf(old) === folder.name ? !s.syncMove : !s.syncFolderName) return;
     const previous = notePath(old, s);
-    const before = s.storageLocation === 'insideFolder' ? folder.path + '/' + leaf(previous) : previous;
+    const before =
+      s.storageLocation === 'insideFolder' ? folder.path + '/' + leaf(previous) : previous;
     const after = notePath(folder.path, s);
     const file = this.app.vault.getFileByPath(before);
     if (!file || !after || before === after || this.app.vault.getAbstractFileByPath(after)) return;
@@ -222,7 +245,9 @@ export default class EasonFolderMap extends Plugin {
       if (made && show) await this.browse(folder, false);
       this.changed();
     } catch {
-      new Notice(this.t('未能创建笔记，请检查模板路径。', 'Could not create note. Check the template.'));
+      new Notice(
+        this.t('未能创建笔记，请检查模板路径。', 'Could not create note. Check the template.'),
+      );
     }
   }
   createMissing() {
@@ -243,7 +268,10 @@ export default class EasonFolderMap extends Plugin {
       .catch((error: unknown) => {
         console.error('Eason Folder Map', error);
         new Notice(
-          this.t('目录操作中断，已保留现有笔记。', 'Folder operation interrupted. Check the console.'),
+          this.t(
+            '目录操作中断，已保留现有笔记。',
+            'Folder operation interrupted. Check the console.',
+          ),
         );
       });
   }
